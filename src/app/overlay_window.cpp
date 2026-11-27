@@ -47,12 +47,12 @@ bool OverlayWindow::Create(
     const bp::core::Rect localRect =
         bp::core::MapScreenToParent(monitor.screenBounds, host.clientOrigin);
 
-    const DWORD exStyle = host.useLayeredChild
-        ? (WS_EX_NOACTIVATE | WS_EX_LAYERED)
-        : (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+    const DWORD initialExStyle = host.useLayeredChild
+        ? 0u
+        : static_cast<DWORD>(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
 
     hwnd_ = CreateWindowExW(
-        exStyle,
+        initialExStyle,
         kOverlayClassName,
         L"",
         WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
@@ -70,9 +70,6 @@ bool OverlayWindow::Create(
     }
 
     if (host.useLayeredChild) {
-        // Required on Windows 11 24H2+ Raised Desktop for child windows of Progman:
-        // configure opaque WS_EX_LAYERED attributes and WS_CHILD before SetParent.
-        SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
         const LONG_PTR style = GetWindowLongPtrW(hwnd_, GWL_STYLE);
         SetWindowLongPtrW(
             hwnd_,
@@ -81,6 +78,13 @@ bool OverlayWindow::Create(
     }
 
     SetParent(hwnd_, host.parentHwnd);
+
+    if (host.useLayeredChild) {
+        // Apply WS_EX_LAYERED and opaque alpha AFTER SetParent so Win32/DWM allocates
+        // and registers the child layered surface under Progman (WS_EX_NOREDIRECTIONBITMAP).
+        SetWindowLongPtrW(hwnd_, GWL_EXSTYLE, WS_EX_LAYERED);
+        SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
+    }
 
     const UINT flags = SWP_NOACTIVATE | SWP_FRAMECHANGED |
                        (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
@@ -94,6 +98,12 @@ bool OverlayWindow::Create(
         flags);
 
     EnsureWorkerWAtBottom(host_);
+
+    if (visible && host.useLayeredChild) {
+        SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
+        RedrawWindow(hwnd_, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
+    }
+
     return true;
 }
 
@@ -118,8 +128,10 @@ void OverlayWindow::SetVisible(bool visible) {
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             EnsureWorkerWAtBottom(host_);
-            InvalidateRect(hwnd_, nullptr, FALSE);
-            UpdateWindow(hwnd_);
+            if (host_.useLayeredChild) {
+                SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
+            }
+            RedrawWindow(hwnd_, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
         } else {
             ShowWindow(hwnd_, SW_HIDE);
         }
@@ -140,8 +152,10 @@ void OverlayWindow::UpdateRenderedBitmap(
     }
 
     if (hwnd_ != nullptr) {
-        InvalidateRect(hwnd_, nullptr, FALSE);
-        UpdateWindow(hwnd_);
+        if (host_.useLayeredChild) {
+            SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
+        }
+        RedrawWindow(hwnd_, nullptr, nullptr, RDW_INVALIDATE | RDW_FRAME | RDW_UPDATENOW);
     }
 }
 

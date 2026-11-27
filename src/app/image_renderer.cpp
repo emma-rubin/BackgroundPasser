@@ -206,6 +206,16 @@ HBITMAP ImageRenderer::RenderToBitmap(
 
     SelectObject(memDc, oldObj);
     DeleteDC(memDc);
+
+    if (bits != nullptr) {
+        auto* pixels = static_cast<std::uint32_t*>(bits);
+        const std::size_t pixelCount =
+            static_cast<std::size_t>(targetSize.width) * static_cast<std::size_t>(targetSize.height);
+        for (std::size_t i = 0; i < pixelCount; ++i) {
+            pixels[i] |= 0xFF000000u;
+        }
+    }
+
     return dib;
 }
 
