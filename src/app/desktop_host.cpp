@@ -48,10 +48,21 @@ BOOL CALLBACK MonitorEnumCallback(HMONITOR hMonitor, HDC /*hdc*/, LPRECT /*clipR
     return TRUE;
 }
 
-DesktopHost FinalizeHost(HWND parentHwnd, HWND insertAfterHwnd, bool useLayeredChild) {
+BOOL CALLBACK FindLastChildProc(HWND hwnd, LPARAM lParam) {
+    auto* lastChild = reinterpret_cast<HWND*>(lParam);
+    *lastChild = hwnd;
+    return TRUE;
+}
+
+DesktopHost FinalizeHost(
+    HWND parentHwnd,
+    HWND insertAfterHwnd,
+    HWND childWorkerW,
+    bool useLayeredChild) {
     DesktopHost host{};
     host.parentHwnd = parentHwnd;
     host.insertAfterHwnd = insertAfterHwnd;
+    host.childWorkerW = childWorkerW;
     host.useLayeredChild = useLayeredChild;
 
     if (parentHwnd != nullptr && IsWindow(parentHwnd) != FALSE) {
@@ -90,8 +101,8 @@ DesktopHost FindDesktopHost() {
 
     // Check for Windows 11 24H2+ Raised Desktop FIRST before looking at top-level WorkerWs,
     // because unrelated hidden top-level WorkerW windows can exist after Progman on Win11 24H2+.
-    // On Win11 24H2+, Progman keeps SHELLDLL_DefView as a direct child AND owns a child WorkerW
-    // (or has WS_EX_NOREDIRECTIONBITMAP).
+    // On Win11 24H2+, Progman has WS_EX_NOREDIRECTIONBITMAP and keeps SHELLDLL_DefView +
+    // child WorkerW as direct children.
     HWND progmanDefView = FindWindowExW(progman, nullptr, L"SHELLDLL_DefView", nullptr);
     HWND progmanChildWorkerW = FindWindowExW(progman, nullptr, L"WorkerW", nullptr);
     const LONG_PTR progmanExStyle = GetWindowLongPtrW(progman, GWL_EXSTYLE);
@@ -110,9 +121,11 @@ DesktopHost FindDesktopHost() {
                 SMTO_NORMAL,
                 1000,
                 &result);
+            progmanChildWorkerW = FindWindowExW(progman, nullptr, L"WorkerW", nullptr);
         }
-        // Sandwich layered WS_CHILD overlay directly underneath SHELLDLL_DefView inside Progman.
-        return FinalizeHost(progman, progmanDefView, true);
+        // Sandwich layered WS_CHILD overlay directly underneath SHELLDLL_DefView inside Progman
+        // and above the child WorkerW wallpaper window.
+        return FinalizeHost(progman, progmanDefView, progmanChildWorkerW, true);
     }
 
     // Classic Windows 10 and Windows 11 <= 23H2:
@@ -122,19 +135,42 @@ DesktopHost FindDesktopHost() {
     EnumWindows(EnumTopLevelWindowsForDefView, reinterpret_cast<LPARAM>(&ctx));
 
     if (ctx.topLevelWorkerW != nullptr && ctx.defViewHost != progman) {
-        return FinalizeHost(ctx.topLevelWorkerW, HWND_TOP, false);
+        return FinalizeHost(ctx.topLevelWorkerW, HWND_TOP, nullptr, false);
     }
 
-    // Fallback: if SHELLDLL_DefView was located inside Progman without a sibling WorkerW.
     if (ctx.defView != nullptr && ctx.defViewHost != nullptr) {
-        return FinalizeHost(ctx.defViewHost, ctx.defView, true);
+        HWND siblingWorkerW = FindWindowExW(ctx.defViewHost, nullptr, L"WorkerW", nullptr);
+        return FinalizeHost(ctx.defViewHost, ctx.defView, siblingWorkerW, true);
     }
 
     if (ctx.topLevelWorkerW != nullptr) {
-        return FinalizeHost(ctx.topLevelWorkerW, HWND_TOP, false);
+        return FinalizeHost(ctx.topLevelWorkerW, HWND_TOP, nullptr, false);
     }
 
-    return FinalizeHost(progman, HWND_BOTTOM, true);
+    return FinalizeHost(progman, HWND_BOTTOM, nullptr, true);
+}
+
+void EnsureWorkerWAtBottom(const DesktopHost& host) {
+    if (!host.useLayeredChild ||
+        host.parentHwnd == nullptr ||
+        host.childWorkerW == nullptr ||
+        IsWindow(host.parentHwnd) == FALSE ||
+        IsWindow(host.childWorkerW) == FALSE) {
+        return;
+    }
+
+    HWND lastChild = nullptr;
+    EnumChildWindows(host.parentHwnd, FindLastChildProc, reinterpret_cast<LPARAM>(&lastChild));
+    if (lastChild != host.childWorkerW) {
+        SetWindowPos(
+            host.childWorkerW,
+            HWND_BOTTOM,
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    }
 }
 
 void RefreshDesktopHost(HWND hostHwnd) {

@@ -42,15 +42,14 @@ bool OverlayWindow::Create(
     }
 
     monitor_ = monitor;
-    insertAfterHwnd_ = host.insertAfterHwnd;
+    host_ = host;
 
     const bp::core::Rect localRect =
         bp::core::MapScreenToParent(monitor.screenBounds, host.clientOrigin);
 
-    DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
-    if (host.useLayeredChild) {
-        exStyle |= WS_EX_LAYERED;
-    }
+    const DWORD exStyle = host.useLayeredChild
+        ? (WS_EX_NOACTIVATE | WS_EX_LAYERED)
+        : (WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
 
     hwnd_ = CreateWindowExW(
         exStyle,
@@ -72,7 +71,7 @@ bool OverlayWindow::Create(
 
     if (host.useLayeredChild) {
         // Required on Windows 11 24H2+ Raised Desktop for child windows of Progman:
-        // set opaque layered attributes and switch from WS_POPUP to WS_CHILD before SetParent.
+        // configure opaque WS_EX_LAYERED attributes and WS_CHILD before SetParent.
         SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
         const LONG_PTR style = GetWindowLongPtrW(hwnd_, GWL_STYLE);
         SetWindowLongPtrW(
@@ -87,13 +86,14 @@ bool OverlayWindow::Create(
                        (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
     SetWindowPos(
         hwnd_,
-        insertAfterHwnd_,
+        host.insertAfterHwnd,
         localRect.x,
         localRect.y,
         localRect.width,
         localRect.height,
         flags);
 
+    EnsureWorkerWAtBottom(host_);
     return true;
 }
 
@@ -102,7 +102,7 @@ void OverlayWindow::Destroy() {
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
     }
-    insertAfterHwnd_ = HWND_TOP;
+    host_ = {};
     ReleaseBitmap();
 }
 
@@ -111,12 +111,13 @@ void OverlayWindow::SetVisible(bool visible) {
         if (visible) {
             SetWindowPos(
                 hwnd_,
-                insertAfterHwnd_,
+                host_.insertAfterHwnd,
                 0,
                 0,
                 0,
                 0,
                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            EnsureWorkerWAtBottom(host_);
             InvalidateRect(hwnd_, nullptr, FALSE);
             UpdateWindow(hwnd_);
         } else {

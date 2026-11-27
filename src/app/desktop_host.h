@@ -14,6 +14,7 @@ namespace bp::app {
 struct DesktopHost {
     HWND parentHwnd = nullptr;
     HWND insertAfterHwnd = HWND_TOP;
+    HWND childWorkerW = nullptr;
     bool useLayeredChild = false;
     bp::core::Point clientOrigin{0, 0};
 
@@ -23,6 +24,7 @@ struct DesktopHost {
 };
 
 [[nodiscard]] DesktopHost FindDesktopHost();
+void EnsureWorkerWAtBottom(const DesktopHost& host);
 void RefreshDesktopHost(HWND hostHwnd);
 [[nodiscard]] std::vector<bp::core::MonitorDescriptor> EnumerateMonitors();
 
