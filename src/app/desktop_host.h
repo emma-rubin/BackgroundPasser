@@ -14,6 +14,7 @@ namespace bp::app {
 struct DesktopHost {
     HWND parentHwnd = nullptr;
     HWND insertAfterHwnd = HWND_TOP;
+    bool useLayeredChild = false;
     bp::core::Point clientOrigin{0, 0};
 
     [[nodiscard]] bool IsValid() const noexcept {

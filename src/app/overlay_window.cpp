@@ -42,11 +42,18 @@ bool OverlayWindow::Create(
     }
 
     monitor_ = monitor;
+    insertAfterHwnd_ = host.insertAfterHwnd;
+
     const bp::core::Rect localRect =
         bp::core::MapScreenToParent(monitor.screenBounds, host.clientOrigin);
 
+    DWORD exStyle = WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT;
+    if (host.useLayeredChild) {
+        exStyle |= WS_EX_LAYERED;
+    }
+
     hwnd_ = CreateWindowExW(
-        WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        exStyle,
         kOverlayClassName,
         L"",
         WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
@@ -63,12 +70,24 @@ bool OverlayWindow::Create(
         return false;
     }
 
+    if (host.useLayeredChild) {
+        // Required on Windows 11 24H2+ Raised Desktop for child windows of Progman:
+        // set opaque layered attributes and switch from WS_POPUP to WS_CHILD before SetParent.
+        SetLayeredWindowAttributes(hwnd_, 0, 255, LWA_ALPHA);
+        const LONG_PTR style = GetWindowLongPtrW(hwnd_, GWL_STYLE);
+        SetWindowLongPtrW(
+            hwnd_,
+            GWL_STYLE,
+            (style & ~static_cast<LONG_PTR>(WS_POPUP)) | WS_CHILD);
+    }
+
     SetParent(hwnd_, host.parentHwnd);
 
-    const UINT flags = SWP_NOACTIVATE | (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
+    const UINT flags = SWP_NOACTIVATE | SWP_FRAMECHANGED |
+                       (visible ? SWP_SHOWWINDOW : SWP_HIDEWINDOW);
     SetWindowPos(
         hwnd_,
-        host.insertAfterHwnd,
+        insertAfterHwnd_,
         localRect.x,
         localRect.y,
         localRect.width,
@@ -83,14 +102,25 @@ void OverlayWindow::Destroy() {
         DestroyWindow(hwnd_);
         hwnd_ = nullptr;
     }
+    insertAfterHwnd_ = HWND_TOP;
     ReleaseBitmap();
 }
 
 void OverlayWindow::SetVisible(bool visible) {
     if (hwnd_ != nullptr) {
-        ShowWindow(hwnd_, visible ? SW_SHOWNA : SW_HIDE);
         if (visible) {
+            SetWindowPos(
+                hwnd_,
+                insertAfterHwnd_,
+                0,
+                0,
+                0,
+                0,
+                SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW);
             InvalidateRect(hwnd_, nullptr, FALSE);
+            UpdateWindow(hwnd_);
+        } else {
+            ShowWindow(hwnd_, SW_HIDE);
         }
     }
 }
@@ -110,6 +140,7 @@ void OverlayWindow::UpdateRenderedBitmap(
 
     if (hwnd_ != nullptr) {
         InvalidateRect(hwnd_, nullptr, FALSE);
+        UpdateWindow(hwnd_);
     }
 }
 

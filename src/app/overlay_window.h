@@ -43,6 +43,7 @@ private:
     void ReleaseBitmap();
 
     HWND hwnd_ = nullptr;
+    HWND insertAfterHwnd_ = HWND_TOP;
     HBITMAP cachedBitmap_ = nullptr;
     bp::core::MonitorDescriptor monitor_{};
 };
