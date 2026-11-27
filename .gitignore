@@ -1,0 +1,22 @@
+# Build outputs
+/build/
+/out/
+*.exe
+*.lib
+*.obj
+*.pdb
+*.ilk
+*.res
+
+# Local runtime config
+config.ini
+
+# IDE & editor files
+.idea/
+.vscode/
+.vs/
+untitled/
+*.suo
+*.user
+*.sln.docstates
+CMakeUserPresets.json
