@@ -7,6 +7,7 @@
 
 namespace bp::app {
 
+[[nodiscard]] std::wstring GetExecutablePath();
 [[nodiscard]] std::wstring GetExecutableDirectory();
 [[nodiscard]] std::wstring GetConfigIniPath(const std::wstring& exeDir);
 [[nodiscard]] bool FileExists(const std::wstring& path);

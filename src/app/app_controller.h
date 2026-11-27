@@ -41,6 +41,7 @@ private:
     void LoadStartupImage();
     void PromptSelectImage();
     void ToggleVisibility();
+    void ToggleStartup();
     void SetMonitorScalingMode(std::size_t monitorIndex, bp::core::ScalingMode mode);
 
     void RebuildOverlays();
@@ -55,6 +56,7 @@ private:
     bool isDialogOpen_ = false;
     UINT taskbarCreatedMsg_ = 0;
 
+    std::wstring exePath_;
     std::wstring exeDir_;
     std::wstring iniPath_;
     bp::core::AppConfig config_{};

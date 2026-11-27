@@ -49,6 +49,7 @@ if(WIN32)
         src/app/ini_storage.cpp
         src/app/main.cpp
         src/app/overlay_window.cpp
+        src/app/startup_shortcut.cpp
         resources/app.rc
     )
 
@@ -70,6 +71,7 @@ if(WIN32)
         gdi32
         shell32
         comdlg32
+        ole32
     )
 
     bp_apply_compiler_options(BackgroundPasser)

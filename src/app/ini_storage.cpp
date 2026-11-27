@@ -38,7 +38,7 @@ std::wstring ReadIniString(
 
 } // namespace
 
-std::wstring GetExecutableDirectory() {
+std::wstring GetExecutablePath() {
     std::vector<wchar_t> buffer(MAX_PATH, L'\0');
     for (;;) {
         const DWORD len = GetModuleFileNameW(
@@ -49,18 +49,22 @@ std::wstring GetExecutableDirectory() {
             return {};
         }
         if (len < buffer.size() - 1) {
-            std::wstring fullPath(buffer.data(), len);
-            const std::size_t slashPos = fullPath.find_last_of(L"\\/");
-            if (slashPos == std::wstring::npos) {
-                return {};
-            }
-            return fullPath.substr(0, slashPos);
+            return std::wstring(buffer.data(), len);
         }
         if (buffer.size() >= 32768) {
             return {};
         }
         buffer.resize(buffer.size() * 2, L'\0');
     }
+}
+
+std::wstring GetExecutableDirectory() {
+    const std::wstring fullPath = GetExecutablePath();
+    const std::size_t slashPos = fullPath.find_last_of(L"\\/");
+    if (slashPos == std::wstring::npos) {
+        return {};
+    }
+    return fullPath.substr(0, slashPos);
 }
 
 std::wstring GetConfigIniPath(const std::wstring& exeDir) {

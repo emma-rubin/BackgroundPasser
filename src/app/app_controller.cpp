@@ -1,6 +1,7 @@
 #include "app/app_controller.h"
 
 #include "app/ini_storage.h"
+#include "app/startup_shortcut.h"
 #include "resource.h"
 
 #include <commdlg.h>
@@ -21,6 +22,7 @@ constexpr UINT_PTR kRebuildTimerId = 1;
 constexpr UINT kCmdSelectImage = 1001;
 constexpr UINT kCmdToggleVisible = 1002;
 constexpr UINT kCmdExit = 1003;
+constexpr UINT kCmdToggleStartup = 1004;
 
 // Per-monitor scaling menu command range:
 // monitorIndex * 8 + static_cast<UINT>(mode) starting at kCmdMonitorModeBase.
@@ -95,6 +97,7 @@ bool AppController::Initialize() {
         return false;
     }
 
+    exePath_ = GetExecutablePath();
     exeDir_ = GetExecutableDirectory();
     iniPath_ = GetConfigIniPath(exeDir_);
     config_ = LoadConfigFromIni(iniPath_);
@@ -287,6 +290,11 @@ void AppController::ShowContextMenu() {
         MF_STRING,
         kCmdToggleVisible,
         config_.visible ? L"Hide Overlay" : L"Show Overlay");
+    AppendMenuW(
+        rootMenu,
+        MF_STRING | (IsStartupEnabled() ? MF_CHECKED : MF_UNCHECKED),
+        kCmdToggleStartup,
+        L"Start with Windows");
     AppendMenuW(rootMenu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(rootMenu, MF_STRING, kCmdExit, L"Exit");
 
@@ -319,6 +327,10 @@ void AppController::HandleMenuCommand(UINT commandId) {
     }
     if (commandId == kCmdToggleVisible) {
         ToggleVisibility();
+        return;
+    }
+    if (commandId == kCmdToggleStartup) {
+        ToggleStartup();
         return;
     }
     if (commandId == kCmdExit) {
@@ -414,6 +426,17 @@ void AppController::ToggleVisibility() {
 
     if (!shouldShow && desktopHost_.IsValid()) {
         RefreshDesktopHost(desktopHost_.parentHwnd);
+    }
+}
+
+void AppController::ToggleStartup() {
+    const bool enable = !IsStartupEnabled();
+    if (!SetStartupEnabled(enable, exePath_, exeDir_)) {
+        MessageBoxW(
+            hwnd_,
+            L"Unable to update the Windows Startup folder shortcut.",
+            L"Background Passer",
+            MB_OK | MB_ICONWARNING);
     }
 }
 

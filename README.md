@@ -12,6 +12,7 @@ A lightweight, completely offline native Windows desktop utility (C++20 / Win32 
   - Per-monitor scaling submenus
   - **Select Image...** (`.jpg`, `.jpeg`, `.png`, `.bmp`)
   - **Show / Hide Overlay**
+  - **Start with Windows** *(optional checkmark — creates/removes a shortcut in your user `shell:startup` folder with zero registry writes)*
   - **Exit** (cleanly removes tray icon, destroys overlay windows, and repaints the native wallpaper)
 
 ## Usage
@@ -42,9 +43,9 @@ The standalone Release executable is produced at `build/Release/BackgroundPasser
 
 ## Privacy & Security
 
-- **No network access:** The binary links only `gdiplus.dll`, `user32.dll`, `gdi32.dll`, `shell32.dll`, `comdlg32.dll`, and `kernel32.dll`.
+- **No network access:** The binary links only `gdiplus.dll`, `user32.dll`, `gdi32.dll`, `shell32.dll`, `comdlg32.dll`, `ole32.dll`, and `kernel32.dll`.
 - **No elevated privileges:** Runs strictly as `asInvoker`.
-- **No global hooks, injection, or persistence:** Exits cleanly when closed and leaves Windows wallpaper settings untouched.
+- **No registry persistence, hooks, or injection:** Optional auto-start uses only a standard shortcut in the user's own `shell:startup` folder when explicitly enabled from the tray menu.
 
 ### Code Signing Policy
 
