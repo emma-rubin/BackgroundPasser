@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cwctype>
+#include <limits>
 #include <sstream>
 
 namespace bp::core {
@@ -42,6 +43,29 @@ bool ParseBoolValue(std::wstring_view value, bool fallback) noexcept {
     return fallback;
 }
 
+std::optional<int> ParsePositiveInt(std::wstring_view text) noexcept {
+    text = TrimWhitespace(text);
+    if (text.empty()) {
+        return std::nullopt;
+    }
+
+    long long value = 0;
+    for (wchar_t ch : text) {
+        if (ch < L'0' || ch > L'9') {
+            return std::nullopt;
+        }
+        value = value * 10 + (ch - L'0');
+        if (value > std::numeric_limits<int>::max()) {
+            return std::nullopt;
+        }
+    }
+
+    if (value <= 0) {
+        return std::nullopt;
+    }
+    return static_cast<int>(value);
+}
+
 } // namespace
 
 ScalingMode AppConfig::GetMonitorMode(std::wstring_view deviceName) const {
@@ -57,6 +81,23 @@ void AppConfig::SetMonitorMode(std::wstring_view deviceName, ScalingMode mode) {
     const std::wstring key = SanitizeMonitorKey(deviceName);
     if (!key.empty()) {
         monitorModes[key] = mode;
+    }
+}
+
+std::optional<Size> AppConfig::GetMonitorResolutionOverride(
+    std::wstring_view deviceName) const {
+    const std::wstring key = SanitizeMonitorKey(deviceName);
+    const auto it = monitorResolutions.find(key);
+    if (it != monitorResolutions.end() && it->second.IsValid()) {
+        return it->second;
+    }
+    return std::nullopt;
+}
+
+void AppConfig::SetMonitorResolutionOverride(std::wstring_view deviceName, Size size) {
+    const std::wstring key = SanitizeMonitorKey(deviceName);
+    if (!key.empty() && size.IsValid()) {
+        monitorResolutions[key] = size;
     }
 }
 
@@ -89,6 +130,42 @@ std::wstring SanitizeMonitorKey(std::wstring_view deviceName) {
         return L"Monitor";
     }
     return result;
+}
+
+std::optional<Size> ParseResolution(std::wstring_view text) noexcept {
+    text = TrimWhitespace(text);
+    const std::size_t sepPos = text.find_first_of(L"xX");
+    if (sepPos == std::wstring_view::npos) {
+        return std::nullopt;
+    }
+
+    const std::wstring_view widthPart = text.substr(0, sepPos);
+    const std::wstring_view heightPart = text.substr(sepPos + 1);
+    const auto width = ParsePositiveInt(widthPart);
+    const auto height = ParsePositiveInt(heightPart);
+    if (!width.has_value() || !height.has_value()) {
+        return std::nullopt;
+    }
+
+    return Size{*width, *height};
+}
+
+std::wstring FormatResolution(Size size) {
+    std::wostringstream out;
+    out << size.width << L"x" << size.height;
+    return out.str();
+}
+
+std::vector<MonitorDescriptor> ApplyMonitorResolutionOverrides(
+    std::vector<MonitorDescriptor> monitors,
+    const AppConfig& config) {
+    for (auto& monitor : monitors) {
+        if (const auto overrideSize = config.GetMonitorResolutionOverride(monitor.deviceName)) {
+            monitor.screenBounds.width = overrideSize->width;
+            monitor.screenBounds.height = overrideSize->height;
+        }
+    }
+    return monitors;
 }
 
 std::wstring SelectStartupImage(
@@ -170,6 +247,11 @@ AppConfig ParseIniText(std::wstring_view iniText) {
                         if (const auto mode = ParseScalingMode(rawValue)) {
                             config.monitorModes[key] = *mode;
                         }
+                    } else if (currentSection == L"monitorresolutions") {
+                        const std::wstring key = SanitizeMonitorKey(rawKey);
+                        if (const auto res = ParseResolution(rawValue)) {
+                            config.monitorResolutions[key] = *res;
+                        }
                     }
                 }
             }
@@ -194,6 +276,15 @@ std::wstring SerializeIniText(const AppConfig& config) {
     out << L"[" << kMonitorsSection << L"]\r\n";
     for (const auto& [monitorKey, mode] : config.monitorModes) {
         out << SanitizeMonitorKey(monitorKey) << L"=" << ScalingModeToString(mode) << L"\r\n";
+    }
+    if (!config.monitorResolutions.empty()) {
+        out << L"\r\n";
+        out << L"[" << kMonitorResolutionsSection << L"]\r\n";
+        for (const auto& [monitorKey, size] : config.monitorResolutions) {
+            if (size.IsValid()) {
+                out << SanitizeMonitorKey(monitorKey) << L"=" << FormatResolution(size) << L"\r\n";
+            }
+        }
     }
     return out.str();
 }

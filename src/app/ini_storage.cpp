@@ -169,6 +169,36 @@ bp::core::AppConfig LoadConfigFromIni(const std::wstring& iniPath) {
         cursor += entry.size() + 1;
     }
 
+    // Read optional per-monitor resolution overrides in [MonitorResolutions]
+    std::vector<wchar_t> resBuf(4096, L'\0');
+    DWORD resCharsRead = 0;
+    for (;;) {
+        resCharsRead = GetPrivateProfileSectionW(
+            bp::core::kMonitorResolutionsSection.data(),
+            resBuf.data(),
+            static_cast<DWORD>(resBuf.size()),
+            iniPath.c_str());
+        if (resCharsRead < resBuf.size() - 2 || resBuf.size() >= 32768) {
+            break;
+        }
+        resBuf.resize(resBuf.size() * 2, L'\0');
+    }
+
+    const wchar_t* resCursor = resBuf.data();
+    const wchar_t* resEnd = resBuf.data() + resCharsRead;
+    while (resCursor < resEnd && *resCursor != L'\0') {
+        const std::wstring_view entry(resCursor);
+        const std::size_t eqPos = entry.find(L'=');
+        if (eqPos != std::wstring_view::npos) {
+            const std::wstring_view key = entry.substr(0, eqPos);
+            const std::wstring_view val = entry.substr(eqPos + 1);
+            if (const auto res = bp::core::ParseResolution(val)) {
+                config.monitorResolutions[bp::core::SanitizeMonitorKey(key)] = *res;
+            }
+        }
+        resCursor += entry.size() + 1;
+    }
+
     return config;
 }
 
@@ -200,6 +230,18 @@ void SaveConfigToIni(const std::wstring& iniPath, const bp::core::AppConfig& con
             sanitized.c_str(),
             modeStr.c_str(),
             iniPath.c_str());
+    }
+
+    for (const auto& [monitorKey, size] : config.monitorResolutions) {
+        if (size.IsValid()) {
+            const std::wstring sanitized = bp::core::SanitizeMonitorKey(monitorKey);
+            const std::wstring resStr = bp::core::FormatResolution(size);
+            WritePrivateProfileStringW(
+                bp::core::kMonitorResolutionsSection.data(),
+                sanitized.c_str(),
+                resStr.c_str(),
+                iniPath.c_str());
+        }
     }
 }
 

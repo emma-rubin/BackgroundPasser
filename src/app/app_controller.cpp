@@ -204,7 +204,8 @@ void AppController::RebuildOverlays() {
         return;
     }
 
-    const auto monitors = EnumerateMonitors();
+    const auto monitors =
+        bp::core::ApplyMonitorResolutionOverrides(EnumerateMonitors(), config_);
     const bool shouldShow = config_.visible && renderer_.HasImage();
 
     for (const auto& mon : monitors) {

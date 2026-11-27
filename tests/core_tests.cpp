@@ -304,6 +304,54 @@ void TestConfigAndImageSelection() {
         std::wstring{});
 }
 
+void TestResolutionOverrides() {
+    // Resolution parsing and formatting
+    EXPECT_TRUE(ParseResolution(L"1900x1200") == (Size{1900, 1200}));
+    EXPECT_TRUE(ParseResolution(L"  2560 X 1440 \t") == (Size{2560, 1440}));
+    EXPECT_TRUE(!ParseResolution(L"0x1200").has_value());
+    EXPECT_TRUE(!ParseResolution(L"-1900x1200").has_value());
+    EXPECT_TRUE(!ParseResolution(L"1900").has_value());
+    EXPECT_TRUE(!ParseResolution(L"1900x").has_value());
+    EXPECT_TRUE(!ParseResolution(L"1900x1200x60").has_value());
+    EXPECT_TRUE(!ParseResolution(L"abcxdef").has_value());
+    EXPECT_EQ(FormatResolution(Size{1900, 1200}), std::wstring{L"1900x1200"});
+
+    // INI round-trip with [MonitorResolutions]
+    const std::wstring rawIni =
+        L"[General]\r\n"
+        L"ImagePath=C:\\Images\\bg.png\r\n"
+        L"DefaultMode=Fill\r\n"
+        L"Visible=1\r\n"
+        L"\r\n"
+        L"[Monitors]\r\n"
+        L"DISPLAY1=Fill\r\n"
+        L"\r\n"
+        L"[MonitorResolutions]\r\n"
+        L"DISPLAY1 = 1900x1200\r\n"
+        L"\\\\.\\DISPLAY2 = 2560X1600\r\n"
+        L"DISPLAY3 = invalid\r\n";
+
+    const AppConfig parsed = ParseIniText(rawIni);
+    EXPECT_TRUE(parsed.GetMonitorResolutionOverride(L"\\\\.\\DISPLAY1") == (Size{1900, 1200}));
+    EXPECT_TRUE(parsed.GetMonitorResolutionOverride(L"\\\\.\\DISPLAY2") == (Size{2560, 1600}));
+    EXPECT_TRUE(!parsed.GetMonitorResolutionOverride(L"\\\\.\\DISPLAY3").has_value());
+
+    const AppConfig reparsed = ParseIniText(SerializeIniText(parsed));
+    EXPECT_EQ(reparsed, parsed);
+
+    // Apply overrides: preserves x/y offsets (including negative coordinates) and leaves other monitors untouched
+    const std::vector<MonitorDescriptor> monitors{
+        MonitorDescriptor{L"\\\\.\\DISPLAY1", Rect{0, 0, 1900, 1080}, true},
+        MonitorDescriptor{L"\\\\.\\DISPLAY2", Rect{-1920, -120, 1920, 1080}, false},
+        MonitorDescriptor{L"\\\\.\\DISPLAY3", Rect{1900, 0, 1280, 720}, false},
+    };
+
+    const auto adjusted = ApplyMonitorResolutionOverrides(monitors, parsed);
+    EXPECT_EQ(adjusted[0].screenBounds, (Rect{0, 0, 1900, 1200}));
+    EXPECT_EQ(adjusted[1].screenBounds, (Rect{-1920, -120, 2560, 1600}));
+    EXPECT_EQ(adjusted[2].screenBounds, (Rect{1900, 0, 1280, 720}));
+}
+
 } // namespace
 
 int main() {
@@ -315,6 +363,7 @@ int main() {
     TestInvalidSizes();
     TestMultiMonitorCoordinates();
     TestConfigAndImageSelection();
+    TestResolutionOverrides();
 
     if (g_failures == 0) {
         std::cout << "All core tests passed.\n";

@@ -24,6 +24,23 @@ A lightweight, completely offline native Windows desktop utility (C++20 / Win32 
 
 Preferences are stored locally in `config.ini` next to the executable.
 
+### Optional: Manual Display Resolution Override (`config.ini`)
+
+By default, Background Passer automatically detects each monitor's resolution from Windows. If a display occasionally reports the wrong dimensions (for example, reporting `1900x1080` instead of `1900x1200`), you can optionally override the resolution per monitor in `config.ini`:
+
+1. Exit Background Passer from the system tray icon.
+2. Open `config.ini` (in the same folder as `BackgroundPasser.exe`) in Notepad.
+3. Add a `[MonitorResolutions]` section with `<MonitorKey>=<Width>x<Height>` for the display you want to override:
+
+```ini
+[MonitorResolutions]
+DISPLAY1=1900x1200
+```
+
+- Monitor keys match the names under `[Monitors]` in `config.ini` (`DISPLAY1`, `DISPLAY2`, etc.).
+- Any monitor not listed under `[MonitorResolutions]` continues using automatic detection.
+- Save `config.ini` and launch `BackgroundPasser.exe` again. To revert to automatic detection, simply delete that line (or the `[MonitorResolutions]` section) and restart the app.
+
 ## Building from Source
 
 ### Prerequisites
