@@ -47,6 +47,7 @@ private:
     void RebuildOverlays();
     void DestroyOverlays();
     void ScheduleRebuild(UINT delayMs);
+    void HandleStartupSettle();
 
     HINSTANCE instance_ = nullptr;
     HWND hwnd_ = nullptr;
@@ -55,6 +56,7 @@ private:
     bool trayIconAdded_ = false;
     bool isDialogOpen_ = false;
     UINT taskbarCreatedMsg_ = 0;
+    int startupSettleAttempts_ = 0;
 
     std::wstring exePath_;
     std::wstring exeDir_;

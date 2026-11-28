@@ -18,6 +18,8 @@ constexpr wchar_t kControllerClassName[] = L"BackgroundPasserControllerWindowCla
 constexpr UINT kTrayCallbackMsg = WM_APP + 1;
 constexpr UINT kTrayIconId = 1;
 constexpr UINT_PTR kRebuildTimerId = 1;
+constexpr UINT_PTR kStartupSettleTimerId = 2;
+constexpr int kMaxStartupSettleAttempts = 3;
 
 constexpr UINT kCmdSelectImage = 1001;
 constexpr UINT kCmdToggleVisible = 1002;
@@ -93,9 +95,9 @@ bool AppController::Initialize() {
         ownsTrayIcon_ = false;
     }
 
-    if (!AddTrayIcon()) {
-        return false;
-    }
+    // At Windows login/boot, Explorer's taskbar may not be ready yet; if AddTrayIcon()
+    // fails initially, keep running and retry via the startup settle timer & TaskbarCreated.
+    AddTrayIcon();
 
     exePath_ = GetExecutablePath();
     exeDir_ = GetExecutableDirectory();
@@ -104,6 +106,11 @@ bool AppController::Initialize() {
 
     LoadStartupImage();
     RebuildOverlays();
+
+    // Schedule lightweight boot-settle passes (+2s, +5s, +10s) so late-initializing
+    // Explorer desktop/theme startup never buries the overlay or drops the tray icon.
+    startupSettleAttempts_ = 0;
+    SetTimer(hwnd_, kStartupSettleTimerId, 2000, nullptr);
     return true;
 }
 
@@ -236,6 +243,48 @@ void AppController::ScheduleRebuild(UINT delayMs) {
     if (hwnd_ != nullptr) {
         SetTimer(hwnd_, kRebuildTimerId, delayMs, nullptr);
     }
+}
+
+void AppController::HandleStartupSettle() {
+    ++startupSettleAttempts_;
+
+    if (!trayIconAdded_) {
+        AddTrayIcon();
+    }
+
+    if (config_.visible && renderer_.HasImage()) {
+        const DesktopHost currentHost = FindDesktopHost();
+        const bool hostChanged =
+            !desktopHost_.IsValid() ||
+            overlays_.empty() ||
+            currentHost.parentHwnd != desktopHost_.parentHwnd ||
+            currentHost.insertAfterHwnd != desktopHost_.insertAfterHwnd ||
+            currentHost.childWorkerW != desktopHost_.childWorkerW ||
+            currentHost.parentScreenRect != desktopHost_.parentScreenRect;
+
+        if (hostChanged) {
+            RebuildOverlays();
+        } else {
+            EnsureWorkerWAtBottom(desktopHost_);
+            for (auto& overlay : overlays_) {
+                overlay->SetVisible(true);
+            }
+        }
+    }
+
+    if (startupSettleAttempts_ >= kMaxStartupSettleAttempts && trayIconAdded_) {
+        KillTimer(hwnd_, kStartupSettleTimerId);
+        return;
+    }
+
+    if (startupSettleAttempts_ >= 15) {
+        // Hard cap so the timer never runs indefinitely.
+        KillTimer(hwnd_, kStartupSettleTimerId);
+        return;
+    }
+
+    const UINT nextDelayMs = (startupSettleAttempts_ == 1) ? 3000u : 5000u;
+    SetTimer(hwnd_, kStartupSettleTimerId, nextDelayMs, nullptr);
 }
 
 void AppController::ShowContextMenu() {
@@ -495,10 +544,23 @@ LRESULT AppController::HandleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         ScheduleRebuild(250);
         return 0;
 
+    case WM_SETTINGCHANGE:
+        if (wParam == SPI_SETDESKWALLPAPER || wParam == SPI_SETWORKAREA) {
+            ScheduleRebuild(350);
+        } else if (lParam != 0) {
+            const std::wstring_view area(reinterpret_cast<const wchar_t*>(lParam));
+            if (area == L"ImmersiveColorSet" || area == L"WindowsThemeElement") {
+                ScheduleRebuild(350);
+            }
+        }
+        return 0;
+
     case WM_TIMER:
         if (wParam == kRebuildTimerId) {
             KillTimer(hwnd_, kRebuildTimerId);
             RebuildOverlays();
+        } else if (wParam == kStartupSettleTimerId) {
+            HandleStartupSettle();
         }
         return 0;
 
