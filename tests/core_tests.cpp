@@ -216,6 +216,34 @@ void TestMultiMonitorCoordinates() {
     EXPECT_EQ(sorted[0].deviceName, std::wstring{L"\\\\.\\DISPLAY1"});
     EXPECT_EQ(sorted[1].deviceName, std::wstring{L"\\\\.\\DISPLAY2"});
     EXPECT_EQ(sorted[2].deviceName, std::wstring{L"\\\\.\\DISPLAY3"});
+
+    // RTL Windows desktop (WS_EX_LAYOUTRTL on Progman/WorkerW, e.g. Hebrew/Arabic UI):
+    // Child X is measured from the parent's right edge to the child's right edge.
+    {
+        // Single monitor 1920x1080 at (0,0) inside RTL Progman (0,0,1920x1080) -> local (0,0)
+        const Rect rtlSingle = MapScreenToParent(
+            Rect{0, 0, 1920, 1080},
+            Rect{0, 0, 1920, 1080},
+            true);
+        EXPECT_EQ(rtlSingle, (Rect{0, 0, 1920, 1080}));
+
+        // Multi-monitor RTL virtual desktop spanning (-1080, -420, 7480x2700), right edge = 6400:
+        // Rightmost 4K monitor (2560..6400) -> localX = 6400 - 6400 = 0
+        const Rect rtlRight = MapScreenToParent(monitors[1].screenBounds, virtualBounds, true);
+        EXPECT_EQ(rtlRight, (Rect{0, 540, 3840, 2160}));
+
+        // Primary center monitor (0..2560) -> localX = 6400 - 2560 = 3840
+        const Rect rtlPrimary = MapScreenToParent(monitors[2].screenBounds, virtualBounds, true);
+        EXPECT_EQ(rtlPrimary, (Rect{3840, 420, 2560, 1440}));
+
+        // Leftmost portrait monitor (-1080..0) -> localX = 6400 - 0 = 6400
+        const Rect rtlLeft = MapScreenToParent(monitors[0].screenBounds, virtualBounds, true);
+        EXPECT_EQ(rtlLeft, (Rect{6400, 0, 1080, 1920}));
+
+        // Same overload with LTR parent matches original behavior
+        const Rect ltrPrimary = MapScreenToParent(monitors[2].screenBounds, virtualBounds, false);
+        EXPECT_EQ(ltrPrimary, (Rect{1080, 420, 2560, 1440}));
+    }
 }
 
 void TestConfigAndImageSelection() {

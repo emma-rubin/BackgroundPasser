@@ -44,6 +44,23 @@ Rect MapScreenToParent(const Rect& screenRect, Point parentScreenOrigin) noexcep
     };
 }
 
+Rect MapScreenToParent(
+    const Rect& screenRect,
+    const Rect& parentScreenRect,
+    bool parentIsRtl) noexcept {
+    const int localX = parentIsRtl
+        ? (parentScreenRect.Right() - screenRect.Right())
+        : (screenRect.x - parentScreenRect.x);
+    const int localY = screenRect.y - parentScreenRect.y;
+
+    return Rect{
+        localX,
+        localY,
+        screenRect.width,
+        screenRect.height,
+    };
+}
+
 std::vector<MonitorDescriptor> SortMonitorsForDisplay(std::vector<MonitorDescriptor> monitors) {
     std::stable_sort(
         monitors.begin(),

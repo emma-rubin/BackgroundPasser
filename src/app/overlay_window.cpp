@@ -45,7 +45,10 @@ bool OverlayWindow::Create(
     host_ = host;
 
     const bp::core::Rect localRect =
-        bp::core::MapScreenToParent(monitor.screenBounds, host.clientOrigin);
+        bp::core::MapScreenToParent(
+            monitor.screenBounds,
+            host.parentScreenRect,
+            host.isRtlParent);
 
     const DWORD initialExStyle = host.useLayeredChild
         ? 0u

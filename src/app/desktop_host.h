@@ -16,7 +16,8 @@ struct DesktopHost {
     HWND insertAfterHwnd = HWND_TOP;
     HWND childWorkerW = nullptr;
     bool useLayeredChild = false;
-    bp::core::Point clientOrigin{0, 0};
+    bool isRtlParent = false;
+    bp::core::Rect parentScreenRect{};
 
     [[nodiscard]] bool IsValid() const noexcept {
         return parentHwnd != nullptr && IsWindow(parentHwnd) != FALSE;

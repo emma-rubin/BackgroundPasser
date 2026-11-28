@@ -21,6 +21,11 @@ struct MonitorDescriptor {
     const Rect& screenRect,
     Point parentScreenOrigin) noexcept;
 
+[[nodiscard]] Rect MapScreenToParent(
+    const Rect& screenRect,
+    const Rect& parentScreenRect,
+    bool parentIsRtl) noexcept;
+
 [[nodiscard]] std::vector<MonitorDescriptor> SortMonitorsForDisplay(
     std::vector<MonitorDescriptor> monitors);
 

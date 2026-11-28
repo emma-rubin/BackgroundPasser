@@ -66,13 +66,21 @@ DesktopHost FinalizeHost(
     host.useLayeredChild = useLayeredChild;
 
     if (parentHwnd != nullptr && IsWindow(parentHwnd) != FALSE) {
-        POINT origin{0, 0};
-        if (ClientToScreen(parentHwnd, &origin) != FALSE) {
-            host.clientOrigin = bp::core::Point{origin.x, origin.y};
+        const LONG_PTR parentExStyle = GetWindowLongPtrW(parentHwnd, GWL_EXSTYLE);
+        host.isRtlParent = (parentExStyle & WS_EX_LAYOUTRTL) != 0;
+
+        RECT rc{};
+        if (GetWindowRect(parentHwnd, &rc) != FALSE) {
+            host.parentScreenRect = bp::core::Rect{
+                rc.left,
+                rc.top,
+                rc.right - rc.left,
+                rc.bottom - rc.top,
+            };
         } else {
-            RECT rc{};
-            if (GetWindowRect(parentHwnd, &rc) != FALSE) {
-                host.clientOrigin = bp::core::Point{rc.left, rc.top};
+            POINT origin{0, 0};
+            if (ClientToScreen(parentHwnd, &origin) != FALSE) {
+                host.parentScreenRect = bp::core::Rect{origin.x, origin.y, 0, 0};
             }
         }
     }
