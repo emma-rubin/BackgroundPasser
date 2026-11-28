@@ -63,14 +63,8 @@ The standalone Release executable is produced at `build/Release/BackgroundPasser
 - **No network access:** The binary links only `gdiplus.dll`, `user32.dll`, `gdi32.dll`, `shell32.dll`, `comdlg32.dll`, `ole32.dll`, and `kernel32.dll`.
 - **No elevated privileges:** Runs strictly as `asInvoker`.
 - **No registry persistence, hooks, or injection:** Optional auto-start uses only a standard shortcut in the user's own `shell:startup` folder when explicitly enabled from the tray menu.
-
-### Code Signing Policy
-
-Official release binaries built from this repository's GitHub Actions release workflow are intended to be code-signed via [SignPath.io](https://about.signpath.io/) with a certificate provided by the [SignPath Foundation](https://signpath.org/).
-
-- **Team roles:** Repository maintainers act as committers, reviewers, and approvers for release signing requests.
-- **Build provenance:** All release binaries are built exclusively on GitHub-hosted `windows-latest` runners directly from tagged commits in this repository.
-- **Privacy:** This application does not collect, transmit, or store any user telemetry or personal data.
+- **No telemetry:** This application does not collect, transmit, or store any user telemetry or personal data.
+- **Reproducible builds:** Official release binaries are built on GitHub-hosted `windows-latest` runners directly from tagged commits in this repository, with SHA-256 checksums published alongside every release.
 
 ## License
 

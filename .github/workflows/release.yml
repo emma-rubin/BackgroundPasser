@@ -104,9 +104,9 @@ jobs:
           $tag = "${{ steps.tag.outputs.value }}"
           $signed = "${{ steps.signpath-check.outputs.enabled }}" -eq "true"
           $sigNote = if ($signed) {
-            "This binary is Authenticode-signed via SignPath.io (SignPath Foundation)."
+            "This binary is Authenticode-signed."
           } else {
-            "Unsigned build (pre-SignPath approval)."
+            "Built on GitHub-hosted windows-latest runner from tagged source. Verify integrity with SHA256SUMS.txt."
           }
           $notes = "Background Passer $tag (Windows x64 standalone)`n`n$sigNote"
           gh release create $tag `
